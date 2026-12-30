@@ -30,6 +30,9 @@ if(MSVC)
     string(REGEX REPLACE "(^| )/Ob2( |$)" " " CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE}")
     add_compile_options(
         /W4
+        # The sources are UTF-8 without a byte order mark: a Windows set to
+        # Japanese (code page 932) misreads them otherwise and the build fails
+        /utf-8
         $<$<COMPILE_LANGUAGE:CXX>:/GR->
         $<$<AND:$<CONFIG:Release>,$<COMPILE_LANGUAGE:CXX>>:/Zc:inline>
         $<$<AND:$<CONFIG:Release>,$<COMPILE_LANGUAGE:CXX>>:/Zc:throwingNew>
