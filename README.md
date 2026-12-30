@@ -1,113 +1,102 @@
-<div align="center">
-  <img src="resources/tinta.ico" width="80" alt="">
-  <h1>Tinta</h1>
-  <p><em>Markdown, distilled.</em></p>
-  <p>A native Markdown viewer and editor for Windows</p>
+# Tinta（takumak版）
 
-  <p>
-    <a href="https://apps.microsoft.com/detail/9MZ5MZ3L9RKF">
-      <img src="https://get.microsoft.com/images/en-us%20dark.svg" width="200" alt="Get Tinta from the Microsoft Store">
-    </a>
-  </p>
+Windows 用の Markdown ビューア・エディタ [Tinta](https://github.com/oipoistar/tinta) の個人用フォークです。オリジナルに、下の「カスタマイズ内容」の変更を加えています。
 
-  <a href="https://github.com/oipoistar/tinta/releases/latest">
-    <img src="https://img.shields.io/github/v/release/oipoistar/tinta?label=Portable&style=for-the-badge&color=1a1a2e" alt="Portable download">
-  </a>
-  <a href="https://tinta.cc">
-    <img src="https://img.shields.io/badge/website-tinta.cc-8b4513?style=for-the-badge" alt="Website">
-  </a>
-  <a href="LICENSE">
-    <img src="https://img.shields.io/badge/license-MIT-blue?style=for-the-badge" alt="MIT License">
-  </a>
-</div>
+## オリジナルの Tinta
 
-Open a README, follow links across a project or edit a note with a live preview.
-Tinta draws text and diagrams with DirectWrite and Direct2D. The portable app
-is a single executable of about **5 MB**.
+Tinta は、[oipoistar](https://github.com/oipoistar) さんが開発しているネイティブの Markdown ビューア・エディタです。文字と図を DirectWrite と Direct2D で描画し、単体の実行ファイルで動きます。Mermaid の図、数式、ライブプレビュー、PDF・HTML・Word への書き出しに対応しています。
 
-**[User manual](MANUAL.md)** · [Keyboard shortcuts](MANUAL.md#keyboard-shortcuts) · [Themes](THEMES.md) · [Changelog](CHANGELOG.md)
+- リポジトリ: <https://github.com/oipoistar/tinta>
+- 公式サイト: <https://tinta.cc>
+- 配布版: [Microsoft Store](https://apps.microsoft.com/detail/9MZ5MZ3L9RKF) / [GitHub Releases](https://github.com/oipoistar/tinta/releases/latest)
+- 使い方: [MANUAL.md](MANUAL.md)、[THEMES.md](THEMES.md)、[CHANGELOG.md](CHANGELOG.md)（いずれもオリジナルの文書）
 
-<p align="center">
-  <img src="https://tinta.cc/img/screenshots/paper.png" width="49%" alt="Tinta in the light Paper theme">
-  <img src="https://tinta.cc/img/screenshots/midnight.png" width="49%" alt="Tinta in the dark Midnight theme">
-</p>
+インストール方法や全機能の説明は、[オリジナルの README](https://github.com/oipoistar/tinta#readme) を見てください。
 
-## Install
+## ブランチと remote
 
-Get the signed, auto-updating build from the [Microsoft Store](https://apps.microsoft.com/detail/9MZ5MZ3L9RKF) or install it with WinGet.
+| ブランチ | 内容 | 追跡先 |
+| --- | --- | --- |
+| `main` | カスタマイズを入れるブランチ | `origin/main` |
+| `upstream` | オリジナルの `master` そのまま。直接コミットしない | `upstream/master` |
+
+| remote | URL |
+| --- | --- |
+| `origin` | `git@github.com:takumak/tinta.git` |
+| `upstream` | `https://github.com/oipoistar/tinta.git` |
+
+### 手元に用意する
 
 ```powershell
-winget install "Tinta Markdown Viewer" -s msstore
+git clone git@github.com:takumak/tinta.git
+cd tinta
+git remote add upstream https://github.com/oipoistar/tinta.git
+git fetch upstream
+git branch upstream --track upstream/master
 ```
 
-For the **portable** version, download `tinta.exe` from the [latest release](https://github.com/oipoistar/tinta/releases/latest). Windows may show a SmartScreen prompt on first launch.
+### オリジナルの更新を取り込む
 
-[Scoop](https://scoop.sh) users can install from Tinta’s bucket.
+`upstream` ブランチを進めてから、`main` をその上に rebase します。
 
 ```powershell
-scoop bucket add tinta https://github.com/oipoistar/scoop-bucket
-scoop install tinta
+git switch upstream
+git pull --ff-only
+git switch main
+git rebase upstream
+git push --force-with-lease origin main
 ```
 
-## Features
-
-- **Read** with a live table of contents, folding sections and search across tabs and folders.
-- **Write** directly on the rendered page or edit Markdown beside a synchronized preview.
-- **Review** passages with inline notes and copy the feedback for a coding agent.
-- **Map ideas** with Mermaid diagrams or connect Markdown notes on a [Sheet](docs/sheets.md).
-- **Export** equations, citations, tables and diagrams to PDF, HTML or Word.
-
-## Performance
-
-| | Tinta | Typora | Obsidian | VS Code |
-| --- | --- | --- | --- | --- |
-| Startup | **62.6 ms** | ~1.5 s | ~3 s | ~2 s |
-| App size | **5.4 MB** | ~90 MB | ~250 MB | ~350 MB |
-| Runtime | **Native Direct2D** | Electron | Electron | Electron |
-
-Tinta’s [startup time](tests/reader-memory-validation.md#speed-checks) is the median
-time to the first visible frame across 11 launches of a short note on Windows x64
-(Ryzen 9 9950X). App size refers to Tinta’s portable executable. The other apps’ figures
-are [earlier estimates](https://github.com/oipoistar/tinta/blob/b9f4708fc46b32461b9f760fd9ddd835d46d4ea2/README.md#why-tinta)
-and were not measured in this test.
-
-## Usage
-
-Drop a file onto Tinta or run it from the folder containing `tinta.exe`.
+この README.md はオリジナルと別物なので、オリジナル側の README.md が変わると rebase で衝突します。その場合は、このフォークの版を残します（rebase 中は `--theirs` がこのフォーク側です）。
 
 ```powershell
-.\tinta.exe "meeting notes.md"
-.\tinta.exe diagram.mmd
-.\tinta.exe --new
-.\tinta.exe --read-only "meeting notes.md"
-.\tinta.exe -l document.md    # Light theme
-.\tinta.exe -s document.md    # Show statistics
+git checkout --theirs README.md
+git add README.md
+git rebase --continue
 ```
 
-## File association
+## カスタマイズ内容
 
-On first launch, Tinta offers to open **Windows Settings → Apps → Default apps**.
-Choose Tinta for `.md`, `.markdown`, `.mmd`, `.puml` or `.plantuml`.
-To register the portable executable later, run the following from its folder.
+### SVG の描画を resvg に変更（試作）
+
+オリジナルは SVG 画像を Direct2D で描きますが、Direct2D は SVG の一部にしか対応していません。このフォークでは [resvg](https://github.com/linebender/resvg) を組み込んで描きます。
+
+- 文字（日本語、縦書きを含む）、CSS の `style` 要素、`marker`、`pattern`、`mask`、`filter`、`symbol`、`hsl()` や `rgba()` の色が表示されます。
+- `width` だけの指定、`%` 指定、幅の広い SVG でも、図が切れたりずれたりしません。
+- SVG の中から参照された外部ファイルは開きません。埋め込み画像（data URI）は表示します。
+
+未対応または未解決の点:
+
+- `foreignObject` は表示されません（resvg の対象外）。
+- Markdown から data URI やネット上の SVG を参照した場合と、HTML の `img` タグは、オリジナルと同じく表示されません。
+- `font-family="serif"` の日本語は、明朝体ではなくゴシック体で表示されます。
+- 実行ファイルは約 5.8 MB から約 8.9 MB に増えます。
+- 組み込んだ Rust ライブラリのライセンス表示は、まだ実行ファイルに入れていません。配布する前に対応が必要です。
+
+主なファイル: `svg/`（resvg を呼ぶ Rust のコード）、`cmake/svg/`、`include/svg_render.h`、`src/render.cpp`、`tests/fixtures/svg-images/`
+
+### 日本語版 Windows でのビルド
+
+ソースを UTF-8 として読むコンパイラ設定（`/utf-8`）を加えました。これがないと、日本語版 Windows（コードページ 932）ではコンパイルエラーになります。
+
+## ビルド
+
+必要なもの: Visual Studio 2022（C++ によるデスクトップ開発）、CMake 3.22 以降、Git、[Rust](https://rustup.rs)（resvg のビルド用）
 
 ```powershell
-.\tinta.exe /register
-```
-
-## Building
-
-On Windows, install Visual Studio 2022 or later with the C++ desktop tools,
-Git and CMake 3.22 or later. Run these commands from the repository root.
-
-```powershell
-cmake -S . -B build -A x64
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release --target tinta
 ```
 
-CMake fetches [MD4C](https://github.com/mity/md4c), [RE2](https://github.com/google/re2) and
-[Abseil](https://github.com/abseil/abseil-cpp) during configuration.
-The executable is `build\Release\tinta.exe`.
+`build\Release\tinta.exe` ができます。初回は依存ライブラリの取得にネット接続が必要です。
 
-## License
+テストを実行する場合:
 
-[MIT](LICENSE)
+```powershell
+cmake --build build --config Release --parallel
+ctest --test-dir build -C Release --output-on-failure
+```
+
+## ライセンス
+
+オリジナルと同じ [MIT License](LICENSE) です。resvg は Apache License 2.0 または MIT License です。
