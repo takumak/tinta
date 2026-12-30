@@ -1,0 +1,21 @@
+[package]
+name = "tinta-svg"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "The SVG renderer inside Tinta: resvg behind a small C interface"
+
+[lib]
+name = "tinta_svg"
+crate-type = ["staticlib"]
+
+[dependencies]
+resvg = { version = "=0.51.0", default-features = false, features = ["text", "system-fonts", "memmap-fonts", "raster-images"] }
+# The version resvg itself uses: reads which characters a font has
+skrifa = "0.50.0"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = "debuginfo"

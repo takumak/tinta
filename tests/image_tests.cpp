@@ -8,8 +8,11 @@
 #include "overlays.h"
 #include "print.h"
 #include "render.h"
+#include "svg_render.h"
 
 #include <algorithm>
+#include <array>
+#include <chrono>
 #include <filesystem>
 #include <climits>
 #include <fstream>
@@ -623,6 +626,96 @@ void remoteImages(App& app, const char* base) {
     app.releaseImageCache();
     drawImages(app);
 }
+
+// SVG images draw through resvg: what Direct2D's SVG support left out
+// (CSS, markers, patterns, masks, filters, symbols, text), the size a file
+// gives itself, and files that must not be read
+struct Svg {
+    TintaSvgImage image{};
+    bool drawn;
+    explicit Svg(const std::string& text, float scale = 1.0f)
+        : drawn(tinta_svg_draw(reinterpret_cast<const uint8_t*>(text.data()), text.size(),
+                               "ja-JP", scale, 8192, 16u * 1024 * 1024, &image)) {}
+    ~Svg() { tinta_svg_free(&image); }
+    Svg(const Svg&) = delete;
+    Svg& operator=(const Svg&) = delete;
+    // Blue, green, red, alpha
+    bool is(uint32_t x, uint32_t y, std::array<int, 4> bgra) const {
+        if (!drawn || x >= image.pixelWidth || y >= image.pixelHeight) return false;
+        const uint8_t* at = image.pixels + (static_cast<size_t>(y) * image.pixelWidth + x) * 4;
+        for (int i = 0; i < 4; ++i) if (std::abs(at[i] - bgra[i]) > 2) return false;
+        return true;
+    }
+    bool sized(float width, float height) const {
+        return drawn && image.width == width && image.height == height;
+    }
+};
+
+void svgImages(App& app) {
+    const std::string folder = TINTA_SOURCE_DIR "/tests/fixtures/svg-images/";
+    auto read = [&](const char* name) {
+        std::ifstream file(folder + name, std::ios::binary);
+        return std::string((std::istreambuf_iterator<char>(file)), {});
+    };
+    const auto start = std::chrono::steady_clock::now();
+    const Svg cells(read("features.svg"));
+    std::cout << "First SVG with text: " << std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - start).count() << " ms\n";
+    check(cells.sized(280, 40), "a width alone takes its height from the viewBox");
+    check(cells.is(20, 20, {0, 128, 0, 255}), "an SVG style sheet applies");
+    check(cells.is(65, 20, {255, 0, 0, 255}), "an SVG marker draws");
+    check(cells.is(100, 20, {0, 0, 255, 255}), "an SVG pattern fills");
+    check(cells.is(130, 20, {0, 0, 0, 255}) && cells.is(150, 20, {0, 0, 0, 0}), "an SVG mask hides");
+    check(cells.is(180, 20, {255, 0, 255, 255}), "an SVG filter applies");
+    check(cells.is(220, 20, {128, 128, 0, 255}), "an SVG symbol draws through a plain href");
+    int ink = 0;
+    for (uint32_t x = 240; x < 280; ++x)
+        for (uint32_t y = 0; y < 40; ++y) ink += cells.is(x, y, {0, 0, 0, 255});
+    check(ink > 20, "Japanese text in an SVG draws");
+
+    const std::string open = "<svg xmlns=\"http://www.w3.org/2000/svg\" ";
+    const std::string rect = "><rect width=\"99999\" height=\"99999\" fill=\"red\"/></svg>";
+    check(Svg(open + "width=\"100%\" height=\"100%\" viewBox=\"0 0 240 120\"" + rect).sized(240, 120),
+          "a size in percent is the viewBox");
+    const Svg wide(open + "width=\"20000\" height=\"100\"" + rect, 2.0f);
+    check(wide.sized(20000, 100) && wide.image.pixelWidth <= 8192 &&
+          wide.is(wide.image.pixelWidth - 1, 10, {0, 0, 255, 255}), "a very wide SVG is not cut off");
+    check(Svg("<svg width=\"9\" height=\"9\"" + rect).is(4, 4, {0, 0, 255, 255}),
+          "an SVG without its namespace still draws");
+    std::string utf16 = "\xff\xfe";
+    for (char c : open + "width=\"9\" height=\"9\"" + rect) { utf16 += c; utf16 += '\0'; }
+    check(Svg(utf16).is(4, 4, {0, 0, 255, 255}), "a UTF-16 SVG draws");
+    check(!Svg("").drawn && !Svg("not an SVG").drawn && !Svg("<svg").drawn, "other bytes are refused");
+    std::string deep = open + "width=\"9\" height=\"9\">";
+    for (int i = 0; i < 20000; ++i) deep += "<g>";
+    Svg nested(deep);  // must return, drawn or not
+
+    // A picture file named inside an SVG stays unopened
+    std::string file = std::filesystem::absolute("image-cache-assets/alpha.png").generic_u8string();
+    check(std::filesystem::exists("image-cache-assets/alpha.png") &&
+          Svg(open + "width=\"9\" height=\"9\"><image width=\"9\" height=\"9\" href=\"" + file +
+              "\"/></svg>").is(4, 4, {0, 0, 0, 0}), "an SVG cannot open other files");
+
+    app.releaseImageCache();
+    app.currentFile = folder + "index.md";
+    app.root = app.parser.parse(read("index.md")).root;
+    app.readingWidthPct = 100;
+    app.contentScale = 1.0f;
+    for (int theme : {0, 5}) {
+        applyTheme(app, theme);
+        for (int width : {1050, 420}) {
+            app.width = width;
+            updateTextFormats(app);
+            app.layoutDirty = true;
+            layoutDocumentViewportFirst(app);
+            ensureLayoutComplete(app);
+            check(app.layoutBitmaps.size() == 4 && app.tableRects.size() == 1 && app.codeBlocks.size() == 1 &&
+                  app.docText.find(L"The last paragraph") != std::wstring::npos,
+                  "SVG images lay out among other Markdown");
+            drawImages(app);
+        }
+    }
+}
 }
 
 int runImageTests(const char* remoteBase) {
@@ -643,6 +736,7 @@ int runImageTests(const char* remoteBase) {
     folderImages(app);
     if (remoteBase) remoteImages(app, remoteBase);
     pageKeepsItsImages(app);
+    svgImages(app);
     DestroyWindow(app.hwnd);
     app.hwnd = nullptr;
     state.reset();

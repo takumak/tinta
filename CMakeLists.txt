@@ -76,6 +76,7 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(md4c)
 add_subdirectory(cmake/regex)
+add_subdirectory(cmake/svg)
 
 # A closing $ may be followed by a letter, as pandoc reads it: $50\,\mu$m
 # closes after \mu (#314). md4c wanted a space or punctuation after it and
@@ -290,6 +291,7 @@ set(HEADERS
     include/search.h
     include/search_panel.h
     include/render.h
+    include/svg_render.h
     include/image_loader.h
     include/file_utils.h
     include/overlays.h
@@ -401,7 +403,7 @@ target_include_directories(tinta PRIVATE
 )
 
 target_link_libraries(tinta PRIVATE
-    md4c tinta_regex
+    md4c tinta_regex tinta_svg
     d2d1
     dwrite
     shell32

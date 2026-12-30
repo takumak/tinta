@@ -20,6 +20,7 @@
 #include "plantuml_app.h"
 #include "plantuml_queue.h"
 #include "reader_paint.h"
+#include "svg_render.h"
 
 #include <algorithm>
 #include <atomic>
@@ -3949,141 +3950,40 @@ static void asyncImageWorker(HWND hwnd, UINT maxDimension,
         delete delivered;
 }
 
-// SVG images rasterize at 2x through the Direct2D SVG renderer
-// (ID2D1DeviceContext5, Windows 10 1703+). Shapes, paths, and gradients
-// render; <text> elements are not supported by D2D's SVG subset.
+// SVG images rasterize at 2x, for crisp zooming, through resvg (svg_render.h).
+// A drawing too large for that keeps its size and loses resolution.
 static bool loadSvgBitmap(App& app, const std::wstring& path,
                           App::ImageEntry& entry) {
-    if (!ensureD2D(app) || !ensureWic(app) || !app.renderTarget) return false;
+    if (!app.renderTarget) return false;
     std::ifstream file(path, std::ios::binary);
     if (!file) return false;
-    std::string bytes((std::istreambuf_iterator<char>(file)),
-                      std::istreambuf_iterator<char>());
+    const std::string bytes((std::istreambuf_iterator<char>(file)),
+                            std::istreambuf_iterator<char>());
     if (bytes.empty()) return false;
 
-    auto makeDc5 = [&](UINT w, UINT h, IWICBitmap** wicOut,
-                       ID2D1DeviceContext5** dcOut) -> bool {
-        *wicOut = nullptr;
-        *dcOut = nullptr;
-        if (FAILED(app.wicFactory->CreateBitmap(
-                w, h, GUID_WICPixelFormat32bppPBGRA, WICBitmapCacheOnDemand,
-                wicOut))) {
-            return false;
-        }
-        D2D1_RENDER_TARGET_PROPERTIES props = D2D1::RenderTargetProperties(
-            D2D1_RENDER_TARGET_TYPE_DEFAULT,
-            D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM,
-                              D2D1_ALPHA_MODE_PREMULTIPLIED),
-            96.0f, 96.0f);
-        ID2D1RenderTarget* rt = nullptr;
-        if (FAILED(app.d2dFactory->CreateWicBitmapRenderTarget(*wicOut, props,
-                                                               &rt))) {
-            (*wicOut)->Release();
-            *wicOut = nullptr;
-            return false;
-        }
-        HRESULT hr = rt->QueryInterface(IID_PPV_ARGS(dcOut));
-        rt->Release();
-        if (FAILED(hr) || !*dcOut) {
-            // Pre-1703 Windows: no Direct2D SVG; the alt text shows instead
-            (*wicOut)->Release();
-            *wicOut = nullptr;
-            return false;
-        }
-        return true;
-    };
-    auto makeStream = [&]() -> IStream* {
-        return SHCreateMemStream((const BYTE*)bytes.data(),
-                                 (UINT)bytes.size());
-    };
+    wchar_t locale[LOCALE_NAME_MAX_LENGTH] = {};
+    if (!GetUserDefaultLocaleName(locale, LOCALE_NAME_MAX_LENGTH)) locale[0] = 0;
+    constexpr float kScale = 2.0f;
+    constexpr uint64_t kMaxPixels = 16ull * 1024 * 1024;  // 64 MB of bitmap
+    const UINT32 maxSide = std::min<UINT32>(8192, app.renderTarget->GetMaximumBitmapSize());
+    TintaSvgImage image{};
+    if (!tinta_svg_draw(reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size(),
+                        wideToUtf8(locale).c_str(), kScale, maxSide, kMaxPixels, &image)) {
+        return false;
+    }
 
-    // Pass 1: parse only, to learn the intrinsic size
-    float svgW = 0.0f, svgH = 0.0f;
-    {
-        IWICBitmap* tmp = nullptr;
-        ID2D1DeviceContext5* dc = nullptr;
-        if (!makeDc5(4, 4, &tmp, &dc)) return false;
-        IStream* stream = makeStream();
-        ID2D1SvgDocument* doc = nullptr;
-        if (stream &&
-            SUCCEEDED(dc->CreateSvgDocument(stream, D2D1::SizeF(512, 512),
-                                            &doc)) &&
-            doc) {
-            ID2D1SvgElement* root = nullptr;
-            doc->GetRoot(&root);
-            if (root) {
-                FLOAT w = 0, h = 0;
-                if (SUCCEEDED(root->GetAttributeValue(L"width", &w)) &&
-                    SUCCEEDED(root->GetAttributeValue(L"height", &h)) &&
-                    w > 0 && h > 0) {
-                    svgW = w;
-                    svgH = h;
-                } else {
-                    D2D1_SVG_VIEWBOX vb{};
-                    if (SUCCEEDED(root->GetAttributeValue(
-                            L"viewBox", D2D1_SVG_ATTRIBUTE_POD_TYPE_VIEWBOX,
-                            &vb, sizeof(vb))) &&
-                        vb.width > 0 && vb.height > 0) {
-                        svgW = vb.width;
-                        svgH = vb.height;
-                    }
-                }
-                root->Release();
-            }
-            doc->Release();
-        }
-        if (stream) stream->Release();
-        dc->Release();
-        tmp->Release();
+    const float dpi = 96.0f * static_cast<float>(image.pixelWidth) / image.width;
+    const auto props = D2D1::BitmapProperties(
+        D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED),
+        dpi, dpi);
+    if (SUCCEEDED(app.renderTarget->CreateBitmap(
+            D2D1::SizeU(image.pixelWidth, image.pixelHeight), image.pixels,
+            image.pixelWidth * 4, props, entry.bitmap.GetAddressOf()))) {
+        entry.width = std::max(1, static_cast<int>(image.width));
+        entry.height = std::max(1, static_cast<int>(image.height));
+        entry.failed = false;
     }
-    if (svgW <= 0.0f || svgH <= 0.0f) {
-        svgW = 300.0f;  // the SVG spec's replaced-element default
-        svgH = 150.0f;
-    }
-    svgW = std::min(svgW, 4096.0f);
-    svgH = std::min(svgH, 4096.0f);
-
-    // Pass 2: rasterize at 2x for crisp zooming
-    UINT pxW = (UINT)std::ceil(svgW * 2.0f);
-    UINT pxH = (UINT)std::ceil(svgH * 2.0f);
-    IWICBitmap* wicBitmap = nullptr;
-    ID2D1DeviceContext5* dc = nullptr;
-    if (!makeDc5(pxW, pxH, &wicBitmap, &dc)) return false;
-    bool drawn = false;
-    {
-        IStream* stream = makeStream();
-        ID2D1SvgDocument* doc = nullptr;
-        if (stream &&
-            SUCCEEDED(dc->CreateSvgDocument(stream, D2D1::SizeF(svgW, svgH),
-                                            &doc)) &&
-            doc) {
-            dc->BeginDraw();
-            dc->Clear(D2D1::ColorF(0, 0, 0, 0));
-            dc->SetTransform(D2D1::Matrix3x2F::Scale(2.0f, 2.0f));
-            dc->DrawSvgDocument(doc);
-            drawn = SUCCEEDED(dc->EndDraw());
-            doc->Release();
-        }
-        if (stream) stream->Release();
-    }
-    dc->Release();
-
-    if (drawn) {
-        D2D1_BITMAP_PROPERTIES bp = D2D1::BitmapProperties(
-            D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM,
-                              D2D1_ALPHA_MODE_PREMULTIPLIED),
-            192.0f, 192.0f);
-        ID2D1Bitmap* bitmap = nullptr;
-        if (SUCCEEDED(app.renderTarget->CreateBitmapFromWicBitmap(
-                wicBitmap, &bp, &bitmap)) &&
-            bitmap) {
-            entry.bitmap.Attach(bitmap);
-            entry.width = (int)svgW;
-            entry.height = (int)svgH;
-            entry.failed = false;
-        }
-    }
-    wicBitmap->Release();
+    tinta_svg_free(&image);
     return !entry.failed;
 }
 
@@ -4164,7 +4064,7 @@ static App::ImageEntry& getOrLoadImage(App& app, const std::string& src, bool fr
         return app.imageCache[src];
     }
 
-    // SVG renders through Direct2D's SVG document support instead of WIC
+    // SVG renders through resvg instead of WIC
     {
         std::wstring lower = widePath;
         for (auto& c : lower) c = (wchar_t)towlower(c);
