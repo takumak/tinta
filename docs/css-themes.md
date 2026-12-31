@@ -44,12 +44,12 @@ tbody tr:nth-child(even) td { background: #f6f3ec }
 .token.keyword { color: #a626a4 }
 ```
 
-The ten built-in themes are written the same way: each is a CSS file in
+The built-in themes are written the same way: each is a CSS file in
 Tinta's source, under `resources/themes`, and `@import "Paper"` starts from
 Paper's file as it is written. Their rules style the page as yours do, and
 Ctrl+Alt+click shows them under the theme's name.
 
-The ten share one design and differ in their colours, which each file
+Ten of them share one design and differ in their colours, which each file
 keeps as variables at its top (`--page`, `--ink`, `--ink-strong`,
 `--ink-soft`, `--link`, `--line`, `--surface`, `--code`, `--quote`), so
 `@import "Paper"; :root { --link: #0b6e99 }` is a theme. The design:
@@ -57,6 +57,11 @@ headings in Segoe UI Variable Display on a scale of 34, 25, 20, 17, 15 and
 13 px; a hairline under the two top levels; code blocks with round corners
 and an edge; callouts on a tint of their colour; tables with lines across
 only; links underlined in a tint of their colour.
+
+**GitHub** and **GitHub Dark** instead draw a page as github.com draws a
+Markdown file: Segoe UI at 16px in a column of at most 1012px, headings of
+32, 24, 20, 16, 14 and 13.6px, callouts as a bar alone and tables boxed
+with every other row shaded.
 
 **Settings > Appearance > Heading separators** decides the line under
 level 1 and 2 headings under every theme: off, a theme's own
@@ -305,7 +310,8 @@ file to have the section back.
 A theme made in **Settings > Appearance** from a built-in theme is that
 theme's design in the colours you gave it: its section says `design=1`, and
 its file starts from Paper's sheet, or Midnight's for a dark theme, and
-names its colours as that sheet's variables:
+names its colours as that sheet's variables. From GitHub or GitHub Dark it
+says `design=2` and starts from that sheet instead:
 
 ```css
 @import "Paper";

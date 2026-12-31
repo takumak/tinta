@@ -27,6 +27,8 @@ struct BuiltinMade {
     CustomTheme theme;
     std::shared_ptr<const css::Sheet> sheet;  // its rules for single elements, for the page (page_style.h)
 };
+// Tinta's own come first; GitHub and GitHub Dark follow them
+constexpr int kTintaThemes = 10;
 BuiltinMade& builtinMade(int index) {
     static BuiltinMade made[sizeof(kBuiltinSheets) / sizeof(kBuiltinSheets[0])];
     return made[index < 0 || index >= THEME_COUNT ? 0 : index];
@@ -47,10 +49,21 @@ const D2DTheme& builtinTheme(int index) {
         // None of its own inherits the main font (themeHeadingFont)
         t.headingFontFamily = m.theme.headingFontFamily.empty() ? nullptr : m.theme.headingFontFamily.c_str();
         t.codeFontFamily = m.theme.codeFontFamily.c_str();
-        t.design = 1;  // a theme made from it in Settings takes its design along
+        t.design = index < kTintaThemes ? 1 : 2;  // a theme made from it in Settings takes its design along
     });
     return m.theme.theme;
 }
+
+namespace {
+const D2DTheme& gitHubTheme(bool dark) { return builtinTheme(kTintaThemes + (dark ? 1 : 0)); }
+// The hairline a design gives a theme that names none
+D2D1_COLOR_F designRule(const D2DTheme& t) {
+    if (t.design == 2) {
+        if (const auto& rule = gitHubTheme(t.isDark).rule) return *rule;
+    }
+    return themeDesignLine(t);
+}
+}  // namespace
 
 // A built-in theme's sheet as written, for a theme that starts from it
 // with @import "Paper"; null for a name that is none of them
@@ -259,7 +272,7 @@ void applyThemeKey(CustomTheme& ct, const std::string& key, const std::string& v
     else if (key == "headingfont") ct.headingFontFamily = utf8ToWideTheme(value);
     else if (key == "codefont") ct.codeFontFamily = utf8ToWideTheme(value);
     else if (key == "dark") t.isDark = (value == "1");
-    else if (key == "design") t.design = atoi(value.c_str()) >= 1 ? 1 : 0;
+    else if (key == "design") t.design = std::clamp(atoi(value.c_str()), 0, 2);
     else if (key == "background") parseHexColor(value, t.background);
     else if (key == "text") parseHexColor(value, t.text);
     else if (key == "heading") parseHexColor(value, t.heading);
@@ -320,7 +333,7 @@ void writeThemesIni() {
     file << "; An empty headingfont= sets headings in font=.\n";
     file << "; design=1 gives a theme the built-in themes' look (their type sizes,\n";
     file << "; hairlines and round code blocks) in its own colours; without it a\n";
-    file << "; theme keeps the look themes had up to 4.0.3.\n";
+    file << "; theme keeps the look themes had up to 4.0.3. design=2 is GitHub's.\n";
     file << "; Each theme is also written as themes/<name>.css, which follows its\n";
     file << "; section here until that file is changed by hand (docs/css-themes.md).\n";
     for (const auto& ct : g_customThemes) {
@@ -346,7 +359,7 @@ void writeThemesIni() {
         if (t.boldItalicText) file << "bolditalic=" << colorToHex(*t.boldItalicText) << "\n";
         if (t.selection) file << "selection=" << colorToHex(*t.selection) << "\n";
         // (not one the design worked out: it is worked out again)
-        if (t.rule && !(t.design == 1 && colorToHex(*t.rule) == colorToHex(themeDesignLine(t)))) {
+        if (t.rule && !(t.design && colorToHex(*t.rule) == colorToHex(designRule(t)))) {
             file << "hr=" << colorToHex(*t.rule) << "\n";
         }
         file << "link=" << colorToHex(t.link) << "\n";
@@ -474,7 +487,7 @@ void readCssTheme(CssEntry& entry) {
         }
         for (const auto& custom : g_customThemes) {
             if (_wcsicmp(custom->name.c_str(), wanted.c_str()) == 0) {
-                out = themeToCss(custom->theme, custom->theme.design == 1);
+                out = themeToCss(custom->theme, custom->theme.design != 0);
                 file = std::string(name);
                 return true;
             }
@@ -560,7 +573,7 @@ std::wstring fileSafe(const std::wstring& name) {
 }
 
 std::string convertedText(const CustomTheme& ct) {
-    const std::string body = themeToCssFile(ct.theme, ct.theme.design == 1);
+    const std::string body = themeToCssFile(ct.theme, ct.theme.design != 0);
     std::string name = wideToUtf8Theme(ct.name);
     for (size_t at = name.find("*/"); at != std::string::npos; at = name.find("*/", at)) name.replace(at, 2, "* /");
     char sum[16];
@@ -803,7 +816,17 @@ D2DTheme themeAsBase(int index) {
     // A hairline that is only what the design works out from the page and
     // the ink is no choice of the theme's: left out, it is worked out again
     // from the colours the new theme is saved with
-    if (t.design == 1 && t.rule && colorToHex(*t.rule) == colorToHex(themeDesignLine(t))) t.rule.reset();
+    if (t.design && t.rule && colorToHex(*t.rule) == colorToHex(designRule(t))) t.rule.reset();
+    // GitHub's inline code is its sheet's translucent ground, which the new
+    // theme's sheet inherits: a section's opaque colour would replace it
+    if (t.design == 2) {
+        const D2DTheme& github = gitHubTheme(t.isDark);
+        auto same = [](const std::optional<D2D1_COLOR_F>& a, const std::optional<D2D1_COLOR_F>& b) {
+            return a && b && colorToHex(*a) == colorToHex(*b);
+        };
+        if (same(t.inlineCode, github.inlineCode)) t.inlineCode.reset();
+        if (same(t.inlineCodeBackground, github.inlineCodeBackground)) t.inlineCodeBackground.reset();
+    }
     return t;
 }
 
@@ -858,10 +881,10 @@ static void loadCustomThemesIni() {
     std::unique_ptr<CustomTheme> current;
     auto finalize = [&]() {
         if (current && !current->name.empty()) {
-            if (current->theme.design == 1) {
-                // The built-in themes' design: their type sizes, the same in
-                // all ten. Its rules are in the section's file (convertedText)
-                const D2DTheme& paper = builtinTheme(0);
+            if (current->theme.design) {
+                // A built-in design: its type sizes, the same in all of
+                // Tinta's ten. Its rules are in the section's file (convertedText)
+                const D2DTheme& paper = current->theme.design == 2 ? gitHubTheme(current->theme.isDark) : builtinTheme(0);
                 D2DTheme& t = current->theme;
                 t.bodySize = paper.bodySize;
                 t.codeSize = paper.codeSize;
@@ -873,7 +896,7 @@ static void loadCustomThemesIni() {
                 }
                 // Its hairline, where it names none: worked out from its page
                 // and ink, for what draws from the theme and not the sheet
-                if (!t.rule) t.rule = themeDesignLine(t);
+                if (!t.rule) t.rule = designRule(t);
             }
             bindStrings(*current);
             g_customThemes.push_back(std::move(current));

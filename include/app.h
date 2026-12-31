@@ -181,6 +181,7 @@ struct D2DTheme {
     // it as design=1 in its themes.ini section, whose CSS file then starts
     // from a built-in theme's rules; 0 is the look every section had up to
     // 4.0.3, which a section without the key keeps
+    // 2: GitHub's design, likewise: a theme made from GitHub or GitHub Dark
     int design = 0;
     // The file a CSS theme came from, for following its changes; else empty
     const wchar_t* sourcePath = nullptr;

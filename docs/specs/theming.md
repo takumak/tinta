@@ -105,7 +105,8 @@ tr:nth-child(even) td { background: color-mix(in oklab, var(--ink) 4%, transpare
   hand it is the theme, and Edit opens it (docs/css-themes.md).
 - A theme made in Settings from a built-in theme keeps that theme's design:
   `design=1` in its section, and a file that starts from Paper's or
-  Midnight's sheet with the section's colours as its variables. A section
+  Midnight's sheet with the section's colours as its variables. From GitHub
+  or GitHub Dark it is `design=2`, on that theme's sheet. A section
   without the key keeps the look sections had up to 4.0.3.
 
 ## The language

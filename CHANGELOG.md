@@ -4,6 +4,7 @@
 
 ### Added
 
+- Two built-in themes, **GitHub** and **GitHub Dark**, draw a page as github.com draws a Markdown file.
 - Preview themes from the title bar and switch between light and dark favorites. By @herbertyeung (#377)
 - Press Ctrl+B in reading view to preview nearby files and open them in tabs. Previews include unsaved edits from open tabs. By @herbertyeung (#377)
 - Choose vertical tabs in reading view and switch between open tabs and nearby files in one resizable sidebar. Suggested by @m2acgi (#376)

@@ -381,7 +381,7 @@ int runSettingsLayoutTests(const char* fixture) {
     {
         bool reads = true, lifted = true;
         std::string worst;
-        for (int theme = 0; theme < 10; theme++) {
+        for (int theme = 0; theme < THEME_COUNT; theme++) {
             applyTheme(app, theme);
             open(app, 2, 1050, 900);
             const Frame frame = draw(app);
@@ -400,8 +400,8 @@ int runSettingsLayoutTests(const char* fixture) {
             const D2D1_COLOR_F panelGround = frame.at(panel.left + 8.0f * s, panel.bottom - 8.0f * s);
             if (contrast(ground, panelGround) < 1.01f) lifted = false;
         }
-        check(reads, "descriptions and group labels read at 4.5 to 1 on a card in all ten built-in themes" + worst);
-        check(lifted, "a group's card stands out from the dialog in all ten");
+        check(reads, "descriptions and group labels read at 4.5 to 1 on a card in all built-in themes" + worst);
+        check(lifted, "a group's card stands out from the dialog in all built-in themes");
         applyTheme(app, 0);
     }
 

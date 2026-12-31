@@ -152,8 +152,8 @@ void quickThemes(App& app) {
     keystroke(app, VK_ESCAPE);
     click(app, button);
     shot(app, frame(), "quick-light");
-    check(app.showThemeChooser && app.quickThemeMenu && app.themeChooserHits.size() == 6 &&
-          chooserHit(app, 0) && !chooserHit(app, 5), "one switch and five light themes");
+    check(app.showThemeChooser && app.quickThemeMenu && app.themeChooserHits.size() == 7 &&
+          chooserHit(app, 0) && chooserHit(app, 10) && !chooserHit(app, 5), "one switch and six light themes");
     const int saved = loadSettings().themeIndex;
     hover(1);
     keystroke(app, 'G', {true});
@@ -214,17 +214,17 @@ void themeChooser(App& app) {
     using namespace uiscale;
     const float s = app.contentScale;
 
-    // The ten built-in themes: five and five, nothing to scroll
+    // The twelve built-in themes: six and six, nothing to scroll
     applyTheme(app, 0);
     Frame builtin = chooser(app, 1050, 800, true);
-    check(themeCount() == 10 && themeChooserRows() == 5, "ten built-in themes are five rows of cards");
+    check(themeCount() == 12 && themeChooserRows() == 6, "twelve built-in themes are six rows of cards");
     chooserStructure(app, "built-in themes");
     check(app.themeChooserScrollMax == 0.0f && app.themeChooserScroll == 0.0f &&
-              about(height(app.themeChooserPanel), (sp24 * 2 + 44.0f + 24.0f + 5 * 72.0f + 4 * sp8 + 32.0f) * s),
-          "with ten themes the dialog is as tall as its five rows and does not scroll");
+              about(height(app.themeChooserPanel), (sp24 * 2 + 44.0f + 24.0f + 6 * 72.0f + 5 * sp8 + 32.0f) * s),
+          "with twelve themes the dialog is as tall as its six rows and does not scroll");
     int shown = 0;
     for (const auto& hit : app.themeChooserHits) shown += hit.second >= 0;
-    check(shown == 10, "all ten cards are in reach");
+    check(shown == 12, "all twelve cards are in reach");
     shot(app, builtin, "chooser-builtin");
     wheel(app, -1, 500, 400);
     check(app.themeChooserScroll == 0.0f, "the wheel moves nothing when all cards fit");
@@ -233,27 +233,27 @@ void themeChooser(App& app) {
     chooserStructure(app, "built-in themes in a short window");
     check(app.themeChooserScrollMax > 0.0f, "in a short window the ten cards scroll");
 
-    // Eighteen more themes: twenty light ones in one column
+    // Eighteen more themes: twenty-one light ones in one column
     std::error_code ec;
     fs::copy_file(g_frames.parent_path() / "fixture-themes.ini", g_frames.parent_path() / "themes.ini",
                   fs::copy_options::overwrite_existing, ec);
     loadCustomThemes();
     updateOverlayFormats(app);  // the cards' specimens are made anew
-    check(themeCount() == 28 && themeChooserRows() == 20, "the fixture's themes make twenty rows of light cards");
+    check(themeCount() == 30 && themeChooserRows() == 21, "the fixture's themes make twenty-one rows of light cards");
     applyTheme(app, 0);
     persistThemeChoice(app);
     const auto ini = g_frames.parent_path() / "themes.ini";
     const auto stamp = fs::last_write_time(ini);
     chooser(app, 1050, 800, true);
-    if (const auto* custom = chooserHit(app, 10)) moveTo(app, custom->left + 8, custom->top + 8);
-    check(app.currentThemeIndex == 10 && app.themeChooserPreviewBase == 0, "preview a custom theme before reload");
+    if (const auto* custom = chooserHit(app, 12)) moveTo(app, custom->left + 8, custom->top + 8);
+    check(app.currentThemeIndex == 12 && app.themeChooserPreviewBase == 0, "preview a custom theme before reload");
     {
         std::ofstream updated(ini);
         updated << "[theme]\nname=Inserted\ndark=0\n\n" << std::ifstream(g_frames.parent_path() / "fixture-themes.ini").rdbuf();
     }
     fs::last_write_time(ini, stamp + std::chrono::seconds(5));
     reloadThemesIniIfChanged(app, app.hwnd);
-    check(themeCount() == 29 && !app.showThemeChooser && app.themeChooserPreviewBase < 0 &&
+    check(themeCount() == 31 && !app.showThemeChooser && app.themeChooserPreviewBase < 0 &&
           app.currentThemeIndex == 0 && loadSettings().themeIndex == 0, "reload never commits a hovered theme");
     fs::copy_file(g_frames.parent_path() / "fixture-themes.ini", ini, fs::copy_options::overwrite_existing);
     reloadThemesIniIfChanged(app, app.hwnd);
@@ -268,10 +268,10 @@ void themeChooser(App& app) {
     keystroke(app, VK_ESCAPE);
     check(!app.showThemeChooser && app.currentThemeIndex == 0, "Escape dismisses the quick menu without a choice");
     Frame many = chooser(app, 1050, 800, true);
-    chooserStructure(app, "28 themes");
+    chooserStructure(app, "30 themes");
     const D2D1_RECT_F view = app.themeChooserViewport;
     check(app.themeChooserScrollMax > 500.0f * s && app.themeChooserScroll == 0.0f,
-          "with twenty rows the columns have more than fits, and open at the top with the first theme in use");
+          "with twenty-one rows the columns have more than fits, and open at the top with the first theme in use");
     check(chooserHit(app, 0) && about(height(*chooserHit(app, 0)), 72.0f * s) && !chooserHit(app, themeCount() - 4),
           "the first card is whole and the last light one out of reach");
     shot(app, many, "chooser-many");
@@ -287,7 +287,7 @@ void themeChooser(App& app) {
           "the header, the columns' labels and the footer stay where they are");
     for (int i = 0; i < 60; i++) wheel(app, -1, view.left + 40, view.top + 40);
     Frame end = chooser(app, 1050, 800);
-    chooserStructure(app, "28 themes scrolled to the end");
+    chooserStructure(app, "30 themes scrolled to the end");
     int lastLight = -1;
     for (int i = 0; i < themeCount(); i++)
         if (!themeAt(i).isDark) lastLight = i;
@@ -1295,7 +1295,7 @@ void tabRow(App& app) {
 
     // The window's border is that edge, in every built-in theme
     bool edged = true, stepped = true;
-    for (int theme = 0; theme < 10; theme++) {
+    for (int theme = 0; theme < THEME_COUNT; theme++) {
         applyTheme(app, theme);
         applyWindowChrome(app);
         const D2D1_COLOR_F edge = tabStripEdge(app), ground = tabStripBackground(app);
@@ -1304,7 +1304,7 @@ void tabRow(App& app) {
         if (app.windowBorder != wanted || app.windowBorder == row || contrast(edge, ground) < 1.25f) edged = false;
         if (!app.theme.isDark && contrast(app.theme.background, ground) < 1.12f) stepped = false;
     }
-    check(edged, "in all ten themes the window's border is the row's edge colour, not the row's own");
+    check(edged, "in all built-in themes the window's border is the row's edge colour, not the row's own");
     check(stepped, "and in the light ones the row is a clear step under the page");
     applyTheme(app, 0);
     applyWindowChrome(app);

@@ -93,7 +93,7 @@ std::string fieldsOf(int index) {
 // test, from the table they were written in before: a theme changed shows
 // as a line changed there, and is changed there on purpose
 void builtIns() {
-    check(THEME_COUNT == 10, "there are ten built-in themes");
+    check(THEME_COUNT == 12, "there are twelve built-in themes");
     std::ifstream file(fs::path(TINTA_THEME_CSS_FIXTURES) / "builtin-themes.txt", std::ios::binary);
     std::string kept((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
     kept.erase(std::remove(kept.begin(), kept.end(), '\r'), kept.end());
@@ -106,11 +106,12 @@ void builtIns() {
         if (kept.find(one) == std::string::npos) {
             check(false, name + " is what its kept description says. It is now:\n" + one);
         }
-        check(THEMES[i].isDark == (i >= 5), name + ": the first five are light, the last five dark");
+        check(THEMES[i].isDark == (i < 10 ? i >= 5 : i == 11),
+              name + ": of Tinta's ten the first five are light, then GitHub, light and dark");
         check(THEMES[i].fontFamily && *THEMES[i].fontFamily && THEMES[i].codeFontFamily && *THEMES[i].codeFontFamily, name + " names its faces");
         check(&THEMES[i] == &THEMES[i] && &themeAt(i) == &THEMES[i], name + " is read once and stays where it is");
     }
-    check(now == kept, "the ten themes, in their order, are all the kept description holds");
+    check(now == kept, "the twelve themes, in their order, are all the kept description holds");
 }
 
 void roundTrips() {
@@ -143,9 +144,11 @@ void roundTrips() {
               name + ": the heading face comes back");
         // The sizes are not in that sheet: they are those of the theme it
         // starts from, Paper or Midnight, which are every built-in theme's
-        check(r.bodySize == t.bodySize && r.codeSize == t.codeSize && r.lineHeight == t.lineHeight &&
+        // GitHub's sizes are its own, which this sheet without an import
+        // does not carry
+        check(i >= 10 || (r.bodySize == t.bodySize && r.codeSize == t.codeSize && r.lineHeight == t.lineHeight &&
                   r.headingSize[0] == t.headingSize[0] && r.headingSize[5] == t.headingSize[5] &&
-                  r.headingWeight[1] == t.headingWeight[1],
+                  r.headingWeight[1] == t.headingWeight[1]),
               name + ": and the type sizes of the theme it starts from");
     }
 }

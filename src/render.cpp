@@ -3693,6 +3693,9 @@ static void layoutList(App& app, const ElementPtr& elem, float& y, float indent,
     const page::Style& listCss = page::current(app);
     float listIndent = listCss.has(Prop::PaddingLeft) ? page::px(app, listCss->padding[3]) : 24.0f * scale;
     y += page::before(app, 0);
+    // A theme that spaces its lists: an item's text ends the margin standing
+    // above the list, so that the list's own margin below it counts in full
+    const bool spaced = listCss.has(Prop::MarginBottom);
     int itemNum = elem->start;
     // How deep this list sits in other lists, for the copy's nesting
     static int listDepth = 0;
@@ -3836,6 +3839,7 @@ static void layoutList(App& app, const ElementPtr& elem, float& y, float indent,
                         // The item's text ends its line before a nested list, as
                         // on screen (a copy read "Water it.morning")
                         app.docText += L"\n";
+                        if (spaced) page::boundary(app);
                     }
                     inlineElements.clear();
                 }
@@ -3848,6 +3852,7 @@ static void layoutList(App& app, const ElementPtr& elem, float& y, float indent,
                 maxWidth - listIndent, itemFormat, itemColor, {},
                 page::lineHeight(app, css, itemFormat, 0.0f));
             alignLines(app, textStart, indent + listIndent, maxWidth - listIndent, css);
+            if (spaced) page::boundary(app);
         }
 
         const auto* first = firstListContent(child->children);

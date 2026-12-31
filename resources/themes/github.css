@@ -1,0 +1,90 @@
+/* GitHub: a Markdown file as github.com shows it, light.
+   One of Tinta's built-in themes. A theme of your own can start from it
+   with @import "GitHub"; and change what it likes. The values are the ones
+   github.com draws a Markdown file with (light); unlike the other built-in
+   themes it has GitHub's own design, not Tinta's shared one. */
+:root {
+  color-scheme: light;
+  accent-color: #0969da;
+  --ui-panel: #f6f8fa;       /* dialogs, so their cards stand out on a white page */
+  --page: #ffffff;
+  --ink: #1f2328;
+  --ink-strong: #1f2328;      /* headings */
+  --ink-soft: #59636e;        /* quotes, h6 and footnotes */
+  --link: #0969da;
+  --line: rgba(209, 217, 224, 0.7);          /* hairlines under h1 and h2 */
+  --line-firm: #d1d9e0;     /* tables, rules and a quote's bar */
+  --surface: #f6f8fa;       /* code blocks and every other table row */
+  --surface-edge: #f6f8fa;
+  --code: #1f2328;
+  --quote: #d1d9e0;           /* a quote's bar */
+}
+
+/* The page and its type */
+body {
+  background-color: var(--page);
+  color: var(--ink);
+  font-family: "Segoe UI", "Noto Sans", sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  max-width: 1012px;
+}
+h1, h2, h3, h4, h5, h6 {
+  color: var(--ink-strong);
+  font-family: "Segoe UI", "Noto Sans", sans-serif;
+  font-weight: 600;
+  line-height: 1.25;
+  margin: 24px 0 16px;
+}
+h1 { font-size: 32px; }
+h2 { font-size: 24px; }
+h3 { font-size: 20px; }
+h4 { font-size: 16px; }
+h5 { font-size: 14px; }
+h6 { font-size: 13.6px; color: var(--ink-soft); }
+h1:first-child, h2:first-child, h3:first-child { margin-top: 0; }
+h1, h2 { border-bottom: 1px solid var(--line); padding-bottom: 0.3em; }
+p { margin: 0 0 16px; }
+a { color: var(--link); text-decoration-color: var(--link); }
+strong, th { font-weight: 600; }
+mark { background-color: #fff8c5; color: var(--ink); }
+
+/* Code */
+code, pre { font-family: "Consolas", "Liberation Mono", monospace; font-size: 13.6px; }
+code { background-color: rgba(129, 139, 152, 0.12); border-radius: 6px; padding: 0.2em 0.4em; }
+pre {
+  background-color: var(--surface);
+  color: var(--code);
+  line-height: 1.45;
+  padding: 16px;
+  border-radius: 6px;
+  margin: 0 0 16px;
+}
+.token.keyword { color: #cf222e; }
+.token.string { color: #0a3069; }
+.token.comment { color: #59636e; }
+.token.number { color: #0550ae; }
+.token.function { color: #6639ba; }
+.token.class-name { color: #0550ae; }
+.token.control { color: #cf222e; }
+
+/* Quotes and callouts */
+blockquote { border-left-color: var(--quote); color: var(--ink-soft); padding: 0 16px; margin: 0 0 16px; }
+blockquote.alert-note, blockquote.alert-tip, blockquote.alert-important, blockquote.alert-warning, blockquote.alert-caution {
+  padding: 8px 16px;
+  color: var(--ink);
+}
+blockquote > p:last-child { margin-bottom: 0; }
+
+/* Lists, tables and rules */
+ul, ol { padding-left: 32px; margin: 0 0 16px; }
+ul ul, ul ol, ol ul, ol ol { margin: 0; }
+li + li { margin-top: 4px; }
+li::marker { color: var(--ink); }
+table { margin: 0 0 16px; }
+tr { background-color: transparent; }
+tbody tr:nth-child(2n) { background-color: var(--surface); }
+th, td { border: 1px solid var(--line-firm); padding: 6px 13px; }
+th { background-color: transparent; }
+hr { border-top: 4px solid var(--line-firm); margin: 24px 0; }
+section.footnotes { color: var(--ink-soft); font-size: 12px; }

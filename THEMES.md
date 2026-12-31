@@ -1,6 +1,6 @@
 # Themes
 
-Tinta has ten built-in themes (press `T` to choose one), and a theme of
+Tinta has twelve built-in themes (press `T` to choose one), and a theme of
 your own is a CSS file. Tinta draws the page itself, with no web engine,
 and reads the part of CSS a theme needs: selectors over the HTML that
 Markdown becomes, the cascade, variables and colour functions.
@@ -26,8 +26,9 @@ once. **Settings > Appearance > Edit** opens the file in Tinta itself.
 
 ## The quickest theme: your colours on a built-in design
 
-The ten built-in themes share one design and differ in their colours,
-which each keeps as variables. Start from one with `@import` and set the
+Ten of the built-in themes share one design and differ in their colours,
+which each keeps as variables. **GitHub** and **GitHub Dark** draw a page
+as github.com does, and `@import "GitHub"` starts from that design. Start from one with `@import` and set the
 variables:
 
 ```css

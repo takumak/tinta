@@ -47,7 +47,12 @@ void rule(std::string& css, const char* selector, const std::string& declaration
 }
 
 std::string color(const char* property, const D2D1_COLOR_F& c) {
-    return std::string(property) + ": " + hexCss(c) + "; ";
+    if (c.a >= 1.0f) return std::string(property) + ": " + hexCss(c) + "; ";
+    // A translucent colour (a built-in theme's ground) stays translucent
+    char value[48];
+    snprintf(value, sizeof(value), "rgba(%d, %d, %d, %.3f)", (int)(c.r * 255.0f + 0.5f), (int)(c.g * 255.0f + 0.5f),
+             (int)(c.b * 255.0f + 0.5f), c.a);
+    return std::string(property) + ": " + value + "; ";
 }
 
 }  // namespace
@@ -104,22 +109,30 @@ std::string designHead(const D2DTheme& t) {
     char underline[48];
     snprintf(underline, sizeof(underline), "rgba(%d, %d, %d, 0.4)", (int)(t.link.r * 255.0f + 0.5f),
              (int)(t.link.g * 255.0f + 0.5f), (int)(t.link.b * 255.0f + 0.5f));
+    // GitHub's design keeps its sheet's quieter ink and hairline, and its
+    // firm lines are the theme's rule colour when it names one
+    const bool gitHub = t.design == 2;
+    const char* base = gitHub ? (t.isDark ? "\"GitHub Dark\"" : "\"GitHub\"") : (t.isDark ? "\"Midnight\"" : "\"Paper\"");
     return std::string("/* The built-in themes' design: their type, lines and corners, in this\n"
                        "   theme's colours, which are the variables below */\n") +
-           "@import " + (t.isDark ? "\"Midnight\"" : "\"Paper\"") + ";\n:root {\n" +
+           "@import " + base + ";\n:root {\n" +
            variable("color-scheme", t.isDark ? "dark" : "light") + variable("accent-color", hexCss(t.accent)) +
            variable("--page", hexCss(t.background)) + variable("--ink", hexCss(t.text)) +
            variable("--ink-strong", hexCss(t.heading), "      /* headings */") +
-           variable("--ink-soft", mixed(t.text, t.background, 0.26), "        /* quotes and list markers */") +
+           (gitHub ? std::string()
+                   : variable("--ink-soft", mixed(t.text, t.background, 0.26), "        /* quotes and list markers */")) +
            variable("--link", hexCss(t.link)) +
-           variable("--line", hexCss(t.rule ? *t.rule : themeDesignLine(t)),
-                    "            /* hairlines: under headings, between rows, rules */") +
-           variable("--line-firm", mixed(t.background, t.text, t.isDark ? 0.34 : 0.28), "       /* under a table's header */") +
+           (gitHub ? (t.rule ? variable("--line-firm", hexCss(*t.rule), "       /* tables, rules and a quote's bar */")
+                             : std::string())
+                   : variable("--line", hexCss(t.rule ? *t.rule : themeDesignLine(t)),
+                              "            /* hairlines: under headings, between rows, rules */") +
+                         variable("--line-firm", mixed(t.background, t.text, t.isDark ? 0.34 : 0.28),
+                                  "       /* under a table's header */")) +
            variable("--surface", hexCss(t.codeBackground), "         /* code */") +
            variable("--surface-edge", mixed(t.codeBackground, t.text, t.isDark ? 0.12 : 0.08)) +
            variable("--code", hexCss(t.code)) +
            variable("--quote", hexCss(t.blockquoteBorder), "           /* a quote's bar */") + "}\n" +
-           "a { text-decoration-color: " + underline + "; }\n";
+           (gitHub ? std::string() : std::string("a { text-decoration-color: ") + underline + "; }\n");
 }
 
 std::string themeCss(const D2DTheme& t, bool file, bool design) {

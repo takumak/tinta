@@ -760,7 +760,8 @@ void builtInsStyled(App& app, const fs::path& dir) {
     app.scrollY = app.targetScrollY = 0;
     const float sizes[6] = {34, 25, 20, 17, 15, 13};
 
-    for (int theme = 0; theme < THEME_COUNT; ++theme) {
+    // Tinta's ten share one design; the GitHub themes after them have their own (gitHubStyled)
+    for (int theme = 0; theme < 10; ++theme) {
         const D2DTheme& own = THEMES[theme];
         const std::string name = toUtf8(own.name);
         check(themeSheet(theme) != nullptr, name + " hands the page its sheet");
@@ -929,6 +930,103 @@ std::string readAll(const fs::path& path) {
     std::ifstream in(path, std::ios::binary);
     return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
 }
+// GitHub and GitHub Dark draw a page as github.com does (the values were
+// read off a Markdown file there): its type and column, hairlines under h1
+// and h2, code blocks on a ground without an edge, callouts as a bar alone,
+// a table boxed all round with every other row on a ground
+void gitHubStyled(App& app, const fs::path& dir) {
+    const fs::path fixture = fs::path(TINTA_THEME_FIXTURE).parent_path() / "github-theme.md";
+    std::ifstream in(fixture, std::ios::binary);
+    const std::string source((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    check(source.size() > 1000, "the GitHub fixture is read");
+    const std::string fileBefore = app.currentFile;
+    const int widthBefore = app.width;
+    const bool rulesBefore = app.headingRules;
+    const fs::path doc = dir / "github-theme.md";
+    app.currentFile = toUtf8(doc.wstring());
+    app.root = parseDocument(app.parser, source, doc.wstring()).root;
+    app.scrollY = app.targetScrollY = 0;
+    const float sizes[6] = {32, 24, 20, 16, 14, 13.6f};
+
+    for (int dark = 0; dark < 2; ++dark) {
+        const int theme = 10 + dark;
+        const D2DTheme& own = THEMES[theme];
+        const std::string name = toUtf8(own.name);
+        check(name == (dark ? "GitHub Dark" : "GitHub"), "the two GitHub themes follow Tinta's ten: " + name);
+        check(colourOf(own.background) == colourOf(hexColor(dark ? 0x0D1117 : 0xFFFFFF)) &&
+                  colourOf(own.text) == colourOf(hexColor(dark ? 0xF0F6FC : 0x1F2328)) &&
+                  colourOf(own.link) == colourOf(hexColor(dark ? 0x4493F8 : 0x0969DA)) &&
+                  colourOf(own.codeBackground) == colourOf(hexColor(dark ? 0x151B23 : 0xF6F8FA)),
+              name + ": GitHub's page, ink, link and code colours");
+        bool scale = true;
+        for (int level = 0; level < 6; ++level) {
+            scale = scale && closeTo(own.headingSize[level], sizes[level], 0.01f) && own.headingWeight[level] == 600;
+        }
+        check(scale, name + ": headings of 32, 24, 20, 16, 14 and 13.6 px, all semibold");
+
+        for (int width : {1600, 600}) {
+            const std::string where = name + " at " + std::to_string(width);
+            app.width = width;
+            applyTheme(app, theme);
+            app.headingRules = true;
+            layoutDocument(app);
+            const float scaleNow = app.contentScale * app.zoomFactor;
+            // Kept beside the other frames, to hold against github.com by eye
+            const int heightBefore = app.height;
+            app.height = (int)(app.contentHeight + 32);
+            const std::string frame = std::string(dark ? "github-dark-" : "github-") + std::to_string(width) + ".png";
+            check(saveFramePreview(app, dir / frame), "saved " + frame);
+            app.height = heightBefore;
+            if (width == 1600) {
+                check(closeTo(app.layoutMaxWidth, 1012 * scaleNow, 0.5f), where + ": the column stops at 1012px: " +
+                                                                              std::to_string(app.layoutMaxWidth));
+            }
+
+            int blocks = 0, stripes = 0, tints = 0;
+            const std::string ground = colourOf(own.codeBackground);
+            check(app.tableRects.size() == 1, where + ": the table is laid out");
+            if (app.tableRects.size() != 1) continue;
+            const D2D1_RECT_F table = app.tableRects[0].bounds;
+            for (const auto& rect : app.layoutRects) {
+                const bool onGround = colourOf(rect.color) == ground;
+                if (onGround && rect.radius == 6 && rect.strokeWidth == 0 && rect.rect.right - rect.rect.left > 200) blocks++;
+                if (onGround && rect.rect.top >= table.top - 1 && rect.rect.bottom <= table.bottom + 1) stripes++;
+                if (rect.color.a < 0.2f && rect.rect.right - rect.rect.left > 200 && !onGround) tints++;
+            }
+            check(blocks == 1, where + ": the code block has a ground with corners of 6 and no edge: " + std::to_string(blocks));
+            check(stripes >= 2, where + ": every other row of the table stands on a ground: " + std::to_string(stripes));
+            check(tints == 0, where + ": callouts have no ground: " + std::to_string(tints));
+            // A list keeps its margin below it, and its items their 4px
+            float open = 0, numbered = 0, next = 0, quote = 0;
+            for (const auto& run : app.layoutTextRuns) {
+                const size_t at = run.docStart;
+                auto is = [&](const wchar_t* text) { return app.docText.compare(at, wcslen(text), text) == 0; };
+                if (at >= app.docText.size()) continue;
+                if (is(L"A task still open")) open = run.bounds.top;
+                if (is(L"A numbered step")) numbered = run.bounds.top;
+                if (is(L"And the next")) next = run.bounds.top;
+                if (is(L"A quote, in")) quote = run.bounds.top;
+            }
+            check(numbered - open >= 39 * scaleNow && quote - next >= 39 * scaleNow,
+                  where + ": 16px stand under a list: " + std::to_string(numbered - open) + " and " + std::to_string(quote - next));
+            int down = 0;
+            for (const auto& line : app.layoutLines) {
+                down += closeTo(line.p1.x, line.p2.x, 0.01f) && line.p1.y >= table.top - 1 && line.p2.y <= table.bottom + 1 ? 1 : 0;
+            }
+            check(down >= 4, where + ": the table has lines down it as well as across: " + std::to_string(down));
+
+            const float with = app.contentHeight;
+            app.headingRules = false;
+            layoutDocument(app);
+            check(app.contentHeight < with, where + ": Heading separators off takes the lines under h1 and h2 away");
+        }
+    }
+    app.currentFile = fileBefore;
+    app.width = widthBefore;
+    app.headingRules = rulesBefore;
+    applyTheme(app, 0);
+}
+
 void writeAll(const fs::path& path, const std::string& text) {
     std::ofstream out(path, std::ios::binary | std::ios::trunc);
     out << text;
@@ -1282,21 +1380,23 @@ void madeFromBuiltIns(App& app, const fs::path& dir) {
         if (index != THEME_COUNT + base) continue;
         const D2DTheme& own = themeAt(index);
         const D2DTheme& from = THEMES[base];
-        check(own.design == 1 && themeSourcePath(index).empty() && themeSheet(index) != nullptr,
+        const bool gitHub = base >= 10;
+        check(own.design == (gitHub ? 2 : 1) && themeSourcePath(index).empty() && themeSheet(index) != nullptr,
               name + " has the design, is still its section for the theme editor, and hands the page a sheet");
         bool type = own.bodySize == from.bodySize && own.codeSize == from.codeSize && own.lineHeight == from.lineHeight;
         for (int level = 0; level < 6; ++level) {
             type = type && own.headingSize[level] == from.headingSize[level] && own.headingWeight[level] == from.headingWeight[level];
         }
-        check(type && own.headingSize[0] == 34, name + " has the built-in theme's type sizes");
+        check(type && own.headingSize[0] == (gitHub ? 32 : 34), name + " has the built-in theme's type sizes");
         check(std::wstring(themeHeadingFont(own)) == themeHeadingFont(from) && std::wstring(own.fontFamily) == from.fontFamily &&
                   std::wstring(own.codeFontFamily) == from.codeFontFamily,
               name + " has its faces");
         const std::string file = readAll(themes / (wide + L".css"));
-        check(file.find(from.isDark ? "@import \"Midnight\";" : "@import \"Paper\";") != std::string::npos &&
+        const std::string starts = gitHub ? (from.isDark ? "GitHub Dark" : "GitHub") : (from.isDark ? "Midnight" : "Paper");
+        check(file.find("@import \"" + starts + "\";") != std::string::npos &&
                   file.find("tinta-themes-ini: ") != std::string::npos,
               name + ": its file starts from a built-in theme's sheet");
-        check(file.find("--page: #") != std::string::npos && file.find("--ink-soft: #") != std::string::npos &&
+        check(file.find("--page: #") != std::string::npos && (gitHub || file.find("--ink-soft: #") != std::string::npos) &&
                   file.find("--line-firm: #") != std::string::npos && file.find("body { background-color") == std::string::npos,
               name + ": and names its colours as that sheet's variables");
         // A mark's ground is a colour of its own in a section, not a tint
@@ -1338,7 +1438,7 @@ void madeFromBuiltIns(App& app, const fs::path& dir) {
     const std::string all = readAll(ini);
     size_t sections = 0, designs = 0;
     for (size_t at = all.find("[theme]"); at != std::string::npos; at = all.find("[theme]", at + 1)) sections++;
-    for (size_t at = all.find("\ndesign=1"); at != std::string::npos; at = all.find("\ndesign=1", at + 1)) designs++;
+    for (size_t at = all.find("\ndesign="); at != std::string::npos; at = all.find("\ndesign=", at + 1)) designs++;
     check(sections == (size_t)THEME_COUNT && designs == sections, "each of their sections says design=1: " + std::to_string(designs));
     check(all.find("\nhr=") == std::string::npos, "and none holds the built-in theme's hairline as a colour of its own");
 
@@ -1612,6 +1712,7 @@ int testPageStyles(App&, const fs::path& dir) {
     wordStyles(app, dir);
     caretShadowOpacity(app, dir);
     builtInsStyled(app, dir);
+    gitHubStyled(app, dir);
     iniThemesAsCss(app, dir);
     chosenByName(app, dir);
     madeFromBuiltIns(app, dir);
