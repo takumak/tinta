@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="260" viewBox="0 0 560 260">
+  <rect width="560" height="260" fill="#fff"/>
+  <text x="20" y="44" font-size="26" font-family="sans-serif">日本語の文字：骨・直・海・今 ABC</text>
+  <text x="20" y="84" font-size="26" font-family="serif">明朝の指定：骨・直・海 Serif</text>
+  <text x="20" y="124" font-size="26" font-family="Yu Gothic" font-weight="bold">太字：游ゴシック Bold</text>
+  <text x="20" y="164" font-size="26" font-family="存在しないフォント">ないフォント：代替表示</text>
+  <text x="20" y="204" font-size="26" font-family="Arial">漢字だけ先頭：직접 简体 😀 ☎ →</text>
+  <text x="530" y="20" font-size="22" font-family="sans-serif" writing-mode="vertical-rl">縦書き「ー」。</text>
+</svg>
