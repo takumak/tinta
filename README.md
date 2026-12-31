@@ -13,48 +13,6 @@ Tinta は、[oipoistar](https://github.com/oipoistar) さんが開発してい�
 
 インストール方法や全機能の説明は、[オリジナルの README](https://github.com/oipoistar/tinta#readme) を見てください。
 
-## ブランチと remote
-
-| ブランチ | 内容 | 追跡先 |
-| --- | --- | --- |
-| `main` | カスタマイズを入れるブランチ | `origin/main` |
-| `upstream` | オリジナルの `master` そのまま。直接コミットしない | `upstream/master` |
-
-| remote | URL |
-| --- | --- |
-| `origin` | `git@github.com:takumak/tinta.git` |
-| `upstream` | `https://github.com/oipoistar/tinta.git` |
-
-### 手元に用意する
-
-```powershell
-git clone git@github.com:takumak/tinta.git
-cd tinta
-git remote add upstream https://github.com/oipoistar/tinta.git
-git fetch upstream
-git branch upstream --track upstream/master
-```
-
-### オリジナルの更新を取り込む
-
-`upstream` ブランチを進めてから、`main` をその上に rebase します。
-
-```powershell
-git switch upstream
-git pull --ff-only
-git switch main
-git rebase upstream
-git push --force-with-lease origin main
-```
-
-この README.md はオリジナルと別物なので、オリジナル側の README.md が変わると rebase で衝突します。その場合は、このフォークの版を残します（rebase 中は `--theirs` がこのフォーク側です）。
-
-```powershell
-git checkout --theirs README.md
-git add README.md
-git rebase --continue
-```
-
 ## カスタマイズ内容
 
 ### SVG の描画を resvg に変更（試作）
@@ -79,23 +37,7 @@ git rebase --continue
 
 ソースを UTF-8 として読むコンパイラ設定（`/utf-8`）を加えました。これがないと、日本語版 Windows（コードページ 932）ではコンパイルエラーになります。
 
-## ビルド
-
-必要なもの: Visual Studio 2022（C++ によるデスクトップ開発）、CMake 3.22 以降、Git、[Rust](https://rustup.rs)（resvg のビルド用）
-
-```powershell
-cmake -S . -B build -G "Visual Studio 17 2022" -A x64
-cmake --build build --config Release --target tinta
-```
-
-`build\Release\tinta.exe` ができます。初回は依存ライブラリの取得にネット接続が必要です。
-
-テストを実行する場合:
-
-```powershell
-cmake --build build --config Release --parallel
-ctest --test-dir build -C Release --output-on-failure
-```
+ブランチの運用とビルド手順は [AGENTS.md](AGENTS.md) にあります。
 
 ## ライセンス
 
