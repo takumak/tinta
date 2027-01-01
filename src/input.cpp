@@ -5626,6 +5626,9 @@ void handleFileWatchTimer(App& app, HWND hwnd) {
     }
     if (missingChanged) InvalidateRect(hwnd, nullptr, FALSE);
 
+    // Images the documents show follow their files, unsaved edits or not
+    if (app.fileWatchEnabled) refreshChangedImages(app);
+
     // External edits to a file that has unsaved changes in some tab surface
     // immediately: jump to that tab and ask, Reload (the disk version, one
     // Ctrl+Z from yours) or Keep mine (#311)

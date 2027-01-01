@@ -3992,6 +3992,26 @@ static bool loadSvgBitmap(App& app, const std::wstring& path,
     return !entry.failed;
 }
 
+static App::FileStamp fileStamp(const std::wstring& path) {
+    WIN32_FILE_ATTRIBUTE_DATA data{};
+    App::FileStamp stamp;
+    if (GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &data)) {
+        stamp.written = (static_cast<uint64_t>(data.ftLastWriteTime.dwHighDateTime) << 32) |
+                        data.ftLastWriteTime.dwLowDateTime;
+        stamp.size = (static_cast<uint64_t>(data.nFileSizeHigh) << 32) | data.nFileSizeLow;
+    }
+    return stamp;
+}
+
+// False while a writer holds the file to itself
+static bool fileReadable(const std::wstring& path) {
+    const HANDLE file = CreateFileW(path.c_str(), GENERIC_READ,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return false;
+    CloseHandle(file);
+    return true;
+}
+
 static App::ImageEntry& getOrLoadImage(App& app, const std::string& src, bool fromDocument) {
     // Remote images load on a worker thread — a synchronous download here
     // stalled layout for seconds per unreachable URL (#44)
@@ -4068,6 +4088,10 @@ static App::ImageEntry& getOrLoadImage(App& app, const std::string& src, bool fr
             app.folderPreview.pendingImages.push_back(src);
         return app.imageCache[src];
     }
+
+    // Stamped before the read: a file changed during it is read again
+    entry.local = true;
+    entry.loaded = entry.seen = fileStamp(widePath);
 
     // SVG renders through resvg instead of WIC
     {
@@ -6457,6 +6481,26 @@ void completeAsyncImage(App& app, void* asyncResult) {
 
     // Coalesce several completions into one reflow.
     if (app.hwnd) SetTimer(app.hwnd, TIMER_IMAGE_REFLOW, 60, nullptr);
+}
+
+bool refreshChangedImages(App& app) {
+    bool changed = false;
+    for (auto it = app.imageCache.begin(); it != app.imageCache.end();) {
+        auto current = it++;
+        auto& entry = current->second;
+        if (!entry.local) continue;
+        const std::wstring path = toWide(current->first);
+        const App::FileStamp stamp = fileStamp(path);
+        const bool settled = stamp == entry.seen;
+        entry.seen = stamp;
+        if (stamp == entry.loaded || !settled) continue;
+        if (stamp != App::FileStamp{} && !fileReadable(path)) continue;
+        app.dropImageCacheEntry(current);
+        changed = true;
+    }
+    // The same reflow an arriving remote image asks for
+    if (changed && app.hwnd) SetTimer(app.hwnd, TIMER_IMAGE_REFLOW, 60, nullptr);
+    return changed;
 }
 
 void ensureLayoutComplete(App& app) {

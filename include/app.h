@@ -600,6 +600,15 @@ struct App {
     std::vector<StartPageFormatEntry> startPageFormats;
 
     // Image cache
+
+    // A file as it was on disk; all zero while there is no such file
+    struct FileStamp {
+        uint64_t written = 0, size = 0;
+        bool operator==(const FileStamp& other) const {
+            return written == other.written && size == other.size;
+        }
+        bool operator!=(const FileStamp& other) const { return !(*this == other); }
+    };
     struct ImageEntry {
         Microsoft::WRL::ComPtr<ID2D1Bitmap> bitmap;
         int width = 0;
@@ -610,6 +619,9 @@ struct App {
         size_t bytes = 0;      // estimated decoded bitmap memory
         unsigned long long lastUsed = 0;
         unsigned pass = 0;     // the layout pass that last asked for it; 0 for none
+        bool local = false;    // read from the file its key names, and watched
+        FileStamp loaded;      // that file when it was read
+        FileStamp seen;        // and when the watcher last looked
     };
     std::unordered_map<std::string, ImageEntry> imageCache;
     size_t imageCacheBytes = 0;
@@ -661,9 +673,13 @@ struct App {
                 }
             }
             if (victim == imageCache.end()) break;
-            imageCacheBytes -= victim->second.bytes;
-            imageCache.erase(victim);
+            dropImageCacheEntry(victim);
         }
+    }
+
+    void dropImageCacheEntry(std::unordered_map<std::string, ImageEntry>::iterator it) {
+        imageCacheBytes -= it->second.bytes;
+        imageCache.erase(it);
     }
 
     // Layout bitmaps (document coordinates)

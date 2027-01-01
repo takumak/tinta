@@ -63,6 +63,12 @@ void drawTextInView(App& app, float top, float bottom, Draw draw) {
 void completeAsyncImage(App& app, void* asyncResult);
 void discardAsyncImage(void* asyncResult);
 
+// Lets go of local images whose files changed, appeared or disappeared on
+// disk, and arms the reflow that reads them again. A change counts once two
+// calls in a row find the same file, so one still being written is left for
+// later. Returns whether anything was let go.
+bool refreshChangedImages(App& app);
+
 // Theme color for a diagram primitive's role (shared with the exporters),
 // after a CSS theme's --mermaid-* variables; PlantUML's preamble takes the
 // page's own, the variables being Mermaid's

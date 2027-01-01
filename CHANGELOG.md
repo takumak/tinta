@@ -4,6 +4,7 @@
 
 ### Added
 
+- A picture on the page follows its file: rewrite, create or delete a local image and the page shows it within about a second, without reopening the document.
 - Two built-in themes, **GitHub** and **GitHub Dark**, draw a page as github.com draws a Markdown file.
 - Preview themes from the title bar and switch between light and dark favorites. By @herbertyeung (#377)
 - Press Ctrl+B in reading view to preview nearby files and open them in tabs. Previews include unsaved edits from open tabs. By @herbertyeung (#377)

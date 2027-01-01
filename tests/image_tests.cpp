@@ -716,6 +716,102 @@ void svgImages(App& app) {
         }
     }
 }
+
+// A picture the page shows follows its file: rewritten, created or deleted.
+// A change is taken up once two looks in a row find the same file
+void changedImages(App& app) {
+    namespace fs = std::filesystem;
+    const fs::path folder = fs::absolute("image-refresh");
+    fs::remove_all(folder);
+    fs::create_directories(folder);
+    fs::copy(TINTA_SOURCE_DIR "/tests/fixtures/image-refresh", folder);
+    const std::wstring shot = (folder / "shot.png").wstring();
+    check(writeImage(app, shot.c_str(), 120, 40), "write the first picture");
+    std::ofstream(folder / "index.md", std::ios::binary | std::ios::app) << "\n![Shot](shot.png)\n";
+
+    app.clearLayoutCache();
+    app.releaseImageCache();
+    app.currentFile = (folder / "index.md").u8string();
+    const std::string source = readAll((folder / "index.md").c_str());
+    app.root = app.parser.parse(source).root;
+    app.contentScale = 1.0f;
+    updateTextFormats(app);
+    auto layout = [&] {
+        layoutDocument(app);
+        ensureLayoutComplete(app);
+        drawImages(app);
+    };
+    // Pictures on the page this many pixels wide
+    auto shown = [&](UINT width) {
+        size_t count = 0;
+        for (const auto& bitmap : app.layoutBitmaps) count += bitmap.bitmap->GetPixelSize().width == width;
+        return count;
+    };
+    auto look = [&] {
+        const bool first = refreshChangedImages(app);
+        const bool second = refreshChangedImages(app);
+        check(!first, "a change is not taken up before the file has settled");
+        return second;
+    };
+
+    for (int width : {1050, 420}) {
+        app.width = width;
+        layout();
+        check(shown(320) == 3 && shown(120) == 1, "the pictures the page starts with");
+        check(!refreshChangedImages(app) && !refreshChangedImages(app), "unchanged files are left alone");
+    }
+
+    check(writeImage(app, shot.c_str(), 200, 40), "rewrite the picture");
+    check(look(), "a rewritten picture is let go");
+    layout();
+    check(shown(200) == 1 && shown(320) == 3, "the page shows the rewritten picture");
+
+    std::string card = readAll((folder / "card.svg").c_str());
+    card.replace(card.find("width=\"160\""), 11, "width=\"100\"");
+    std::ofstream(folder / "card.svg", std::ios::binary) << card;
+    check(look(), "a rewritten SVG is let go");
+    layout();
+    check(shown(200) == 4, "every place that shows the SVG follows it");
+
+    fs::copy_file(folder / "card.svg", folder / "later.svg");
+    check(look(), "a picture that appears is noticed");
+    layout();
+    check(app.layoutBitmaps.size() == 5 && app.docText.find(L"[image:") == std::wstring::npos,
+          "the placeholder becomes the picture");
+
+    // A writer that keeps the file to itself is waited for
+    check(writeImage(app, shot.c_str(), 240, 40), "rewrite the picture again");
+    const HANDLE held = CreateFileW(shot.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    check(held != INVALID_HANDLE_VALUE, "hold the picture");
+    check(!look() && !refreshChangedImages(app), "a held file is left for later");
+    CloseHandle(held);
+    check(refreshChangedImages(app), "it is taken up once the writer lets go");
+    layout();
+    check(shown(240) == 1, "the page shows the picture the writer left");
+
+    fs::remove(folder / "later.svg");
+    check(look(), "a deleted picture is noticed");
+    layout();
+    check(app.layoutBitmaps.size() == 4 && app.docText.find(L"[image:") != std::wstring::npos,
+          "a deleted picture gives way to the placeholder");
+
+    // The window's file timer does the looking, as its setting says
+    check(writeImage(app, shot.c_str(), 280, 40), "rewrite for the timer");
+    const size_t held_ = app.imageCache.size();
+    app.fileWatchEnabled = false;
+    handleFileWatchTimer(app, app.hwnd);
+    handleFileWatchTimer(app, app.hwnd);
+    check(app.imageCache.size() == held_, "no watching when the setting is off");
+    app.fileWatchEnabled = true;
+    app.lastFileWriteTime = {};
+    handleFileWatchTimer(app, app.hwnd);
+    handleFileWatchTimer(app, app.hwnd);
+    check(app.imageCache.size() == held_ - 1, "the file timer lets the picture go");
+    layout();
+    check(shown(280) == 1, "the timer's change reaches the page");
+    app.clearLayoutCache();
+    app.releaseImageCache();
+}
 }
 
 int runImageTests(const char* remoteBase) {
@@ -737,6 +833,7 @@ int runImageTests(const char* remoteBase) {
     if (remoteBase) remoteImages(app, remoteBase);
     pageKeepsItsImages(app);
     svgImages(app);
+    changedImages(app);
     DestroyWindow(app.hwnd);
     app.hwnd = nullptr;
     state.reset();
