@@ -66,6 +66,14 @@ cmake --build build --config Release --parallel
 ctest --test-dir build -C Release --output-on-failure
 ```
 
+## リリース
+
+`v<オリジナルの版>+takumak.<番号>` のタグを `main` に打って push すると、GitHub Actions がリリースを作ります。
+
+リリース本文は `.github/release-notes.md` です。タグを打つ前に、このフォーク独自の変更点だけを書いて commit します。オリジナルの本文は載せません。
+
+オリジナル側で `.github/workflows/build.yml` のリリース本文が変わると rebase で衝突します。その場合は `body_path: .github/release-notes.md` を残し、本文以外のオリジナルの変更は取り込みます。
+
 ## 機能の検証手順
 
 - 機能や互換性の拡張ごとに、新しい動作を示す実行可能な Markdown ファイルを `tests/fixtures/` に追加または更新します。

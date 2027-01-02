@@ -57,36 +57,7 @@ jobs:
         uses: softprops/action-gh-release@v1
         with:
           name: Tinta v${{ steps.version.outputs.VERSION }}
-          body: |
-            ## Tinta v${{ steps.version.outputs.VERSION }}
-
-            ### Installation
-            - Easiest: `winget install "Tinta Markdown Viewer" -s msstore` (Store-signed, no security prompts, auto-updates), or the [Microsoft Store page](https://apps.microsoft.com/detail/9MZ5MZ3L9RKF)
-            - Portable: download `tinta.exe` below and run it (SmartScreen may ask: "More info", then "Run anyway")
-            - Optionally run `tinta.exe /register` to register Markdown, Mermaid and PlantUML files
-
-            **Find patterns across your notes and replace text in a selection or the whole document.**
-
-            ### Added
-            - Click `.*` or press `Ctrl+R` in Find or Replace to use regular expressions. Search the current document, other tabs, a folder or file names. In Replace, use `$1` through `$9` to reuse captured text. One undo restores every change from a regex Replace All.
-            - Select text before opening Find or Replace to work within that selection. Clear **Selection** to search the whole document. Suggested by @a86022 (#366)
-
-            ### Changed
-            - Ordinary searches are faster on long documents. Find still starts in literal mode, and F3 recalls the last search and its mode.
-            - Building from source now requires Visual Studio 2022 and CMake 3.22 or later. RE2 and Abseil are included in the portable executable.
-
-            ### Fixed
-            - Scroll the preview in both directions when the Markdown source fits on screen. Reported by @moleculemove (#369)
-            - Open files again on older x64 processors without AVX. Reported by @2mrowman (#367)
-            - Clicking a link no longer starts a text selection when the pointer moves. Reported by @kierenj (#368)
-
-            ### What's included
-            - Export as HTML, DOCX, or PDF, plus optional Pandoc formats
-            - 22 natively rendered Mermaid diagram families, and PlantUML diagrams through a local PlantUML
-            - Tabbed interface with drag, session restore, and a tab context menu
-            - 10 themes (5 light, 5 dark) plus themes of your own in CSS
-            - Hardware-accelerated rendering via Direct2D
-            - Single portable executable of about 5 MB, no dependencies
+          body_path: .github/release-notes.md
           files: build/Release/tinta.exe
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
